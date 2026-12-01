@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+
+# Apply the system-wide preferences that live under /etc.
+# It must be run as root: the apply-preferences-etc shell function (bashrc.d/etc-preferences.sh) runs it through sudo.
+
+set -euo pipefail
+shopt -s nullglob
+
+if [[ ${EUID} -ne 0 ]]
+then
+    echo "!!! Error: this script must be run as root (sudo ${0})" >&2
+    exit 1
+fi
+
+BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+#############
+## SUDOERS ##
+#############
+
+# The drop-ins are copied, not linked: sudo ignores files that are not owned by root or are writable by others.
+# Each file is validated before installing it, because a broken sudoers configuration would lock sudo out.
+echo ">>> Installing sudoers drop-ins"
+
+for source_file in "${BASEDIR}"/sudoers.d/*
+do
+    target_file="/etc/sudoers.d/$(basename "${source_file}")"
+
+    echo "--> ${target_file}"
+    visudo --check --quiet --file "${source_file}"
+    install --mode 0440 --owner root --group root "${source_file}" "${target_file}"
+done
+
+visudo --check --quiet
+
+echo ">>> Done"

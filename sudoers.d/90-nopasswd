@@ -1,0 +1,2 @@
+# Run the package manager without asking for the password (used by the dist-upgrade alias)
+%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/pacman
