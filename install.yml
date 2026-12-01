@@ -36,3 +36,11 @@
     ~/.claude/LSP.md:
         path:   claude/LSP.md
         create: true
+
+    # Voxtype
+    ~/.config/voxtype/config.toml:
+        path:   voxtype/config.toml
+        create: true
+    ~/.config/systemd/user/voxtype.service.d/override.conf:
+        path:   systemd/user/voxtype.service.d/override.conf
+        create: true
