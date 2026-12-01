@@ -1,0 +1,4 @@
+! include %S/evdev
+
+! option = symbols
+  copilot:f23 = +copilot(f23)

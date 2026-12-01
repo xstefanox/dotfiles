@@ -1,0 +1,6 @@
+// The Copilot key emits Meta+Shift+F23, which XKB translates to XF86Assistant: Qt has no
+// such key, so KWin can not bind it. Keep it as a plain F23.
+partial function_keys
+xkb_symbols "f23" {
+    replace key <FK23> { type[Group1] = "ONE_LEVEL", [ F23 ] };
+};

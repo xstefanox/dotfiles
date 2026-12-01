@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Voxtype dictation
+Exec=voxtype record toggle
+Icon=audio-input-microphone
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true
+# the Copilot key, see xkb/symbols/copilot
+X-KDE-Shortcuts=Meta+Shift+F23

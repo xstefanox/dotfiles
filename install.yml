@@ -44,3 +44,19 @@
     ~/.config/systemd/user/voxtype.service.d/override.conf:
         path:   systemd/user/voxtype.service.d/override.conf
         create: true
+    ~/.local/share/applications/voxtype-dictation.desktop:
+        path:   applications/voxtype-dictation.desktop
+        create: true
+
+    # XKB
+    ~/.config/xkb/rules/evdev:
+        path:   xkb/rules/evdev
+        create: true
+    ~/.config/xkb/symbols/copilot:
+        path:   xkb/symbols/copilot
+        create: true
+
+    # KDE
+    ~/.config/kxkbrc:
+        path:   kde/kxkbrc
+        create: true
