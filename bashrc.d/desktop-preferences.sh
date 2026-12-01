@@ -4,6 +4,23 @@
 ## DESKTOP PREFERENCES ##
 #########################
 
+# Write the keyboard shortcuts of Konsole, that can not be set through kwriteconfig6
+# usage: _konsole-set-shortcuts <gui name> <rc file> [<action> <shortcut>]...
+function _konsole-set-shortcuts()
+{
+    local gui="$1"
+    local rc="${XDG_DATA_HOME:-${HOME}/.local/share}/kxmlgui5/konsole/$2"
+    shift 2
+
+    mkdir -p "${rc%/*}"
+    {
+        # version 1: Konsole merges these shortcuts into its own newer UI definition
+        printf '<!DOCTYPE gui SYSTEM "kpartgui.dtd">\n<gui name="%s" version="1">\n <ActionProperties>\n' "${gui}"
+        printf '  <Action name="%s" shortcut="%s"/>\n' "$@"
+        printf ' </ActionProperties>\n</gui>\n'
+    } > "${rc}"
+}
+
 function apply-preferences()
 {
   ## Mac OSX
@@ -137,6 +154,19 @@ function apply-preferences()
               gsettings set org.freedesktop.ibus.panel.emoji hotkey "[]"
               gsettings set org.freedesktop.ibus.panel.emoji unicode-hotkey "[]"
 
+          fi
+
+          # desktop preferences: KDE Konsole
+          if command -v konsole &> /dev/null
+          then
+              _konsole-set-shortcuts konsole konsoleui.rc \
+                  split-view-left-right 'Ctrl+Shift+R' \
+                  split-view-top-bottom 'Ctrl+Shift+D'
+
+              # free the key combinations used above
+              _konsole-set-shortcuts session sessionui.rc \
+                  select-mode    '' \
+                  monitor-prompt ''
           fi
 
           # gedit preferences
