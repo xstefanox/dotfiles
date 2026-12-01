@@ -4,35 +4,45 @@
 ## PACKAGE MANAGEMENT ##
 ########################
 
+function _package_manager_as_root()
+{
+    if [[ $UID == 0 ]]
+    then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
 ## dpkg-based distros package manager functions
 if which dpkg &> /dev/null
 then
     if which nala &> /dev/null
     then
-        alias add='sudo nala install'
-        alias purge='sudo nala purge'
-        alias dist-upgrade='sudo nala upgrade'
-        alias dist-sync='sudo nala update'
-        alias show='nala show'
+        function add()          { sudo nala install "$@"; }
+        function purge()        { sudo nala purge "$@"; }
+        function dist-upgrade() { sudo nala upgrade "$@"; }
+        function dist-sync()    { sudo nala update "$@"; }
+        function show()         { nala show "$@"; }
 
         function search()
         {
-            nala list $@
+            nala list "$@"
         }
     else
-        [[ $UID == 0 ]] && alias add='apt-get install' || alias add='sudo apt-get install'
-        [[ $UID == 0 ]] && alias purge='apt-get autoremove' || alias purge='sudo apt-get autoremove'
-        [[ $UID == 0 ]] && alias dist-upgrade='apt-get dist-upgrade' || alias dist-upgrade='sudo apt-get dist-upgrade'
-        [[ $UID == 0 ]] && alias dist-sync='apt-get update' || alias dist-sync='sudo apt-get update'
-        alias show='apt-cache show'
+        function add()          { _package_manager_as_root apt-get install "$@"; }
+        function purge()        { _package_manager_as_root apt-get autoremove "$@"; }
+        function dist-upgrade() { _package_manager_as_root apt-get dist-upgrade "$@"; }
+        function dist-sync()    { _package_manager_as_root apt-get update "$@"; }
+        function show()         { apt-cache show "$@"; }
 
         function search()
         {
-            apt-cache search --names-only $@ | sort
+            apt-cache search --names-only "$@" | sort
         }
     fi
 
-    alias list='dpkg -L'
+    function list() { dpkg -L "$@"; }
 
     function apt-list-from-repository()
     {
@@ -42,32 +52,32 @@ then
 ## rpm-based distros using yum package manager functions
 elif which yum &> /dev/null
 then
-    [[ $UID == 0 ]] && alias add='yum install' || alias add='sudo yum install'
-    [[ $UID == 0 ]] && alias purge='yum erase' || alias purge='sudo yum erase'
-    [[ $UID == 0 ]] && alias dist-upgrade='yum upgrade' || alias dist-upgrade='sudo yum upgrade'
-    alias dist-sync='yum check-update'
-    alias search='yum search'
-    alias show='yum info'
-    alias list='repoquery --list'
+    function add()          { _package_manager_as_root yum install "$@"; }
+    function purge()        { _package_manager_as_root yum erase "$@"; }
+    function dist-upgrade() { _package_manager_as_root yum upgrade "$@"; }
+    function dist-sync()    { yum check-update "$@"; }
+    function search()       { yum search "$@"; }
+    function show()         { yum info "$@"; }
+    function list()         { repoquery --list "$@"; }
 
 ## Arch-based distros using yay package manager functions
 elif which yay &> /dev/null
 then
-    alias add='yay -S'
-    alias purge='yay -Rns'
-    alias dist-upgrade='yay -Syu'
-    alias search='yay -Ss'
-    alias show='yay -Si'
-    alias list='yay -Ql'
+    function add()          { yay -S "$@"; }
+    function purge()        { yay -Rns "$@"; }
+    function dist-upgrade() { yay -Syu "$@"; }
+    function search()       { yay -Ss "$@"; }
+    function show()         { yay -Si "$@"; }
+    function list()         { yay -Ql "$@"; }
 
 ## Cygwin
 elif [[ $OSTYPE == cygwin ]] && which apt-cyg &> /dev/null
 then
-    alias add='apt-cyg install'
-    alias purge='apt-cyg remove'
-    alias dist-upgrade='echo "Not implemented!"; false'
-    alias dist-sync='apt-cyg update'
-    alias search='apt-cyg search'
-    alias show='apt-cyg show'
-    alias list='apt-cyg listfiles'
+    function add()          { apt-cyg install "$@"; }
+    function purge()        { apt-cyg remove "$@"; }
+    function dist-upgrade() { echo "Not implemented!"; false; }
+    function dist-sync()    { apt-cyg update "$@"; }
+    function search()       { apt-cyg search "$@"; }
+    function show()         { apt-cyg show "$@"; }
+    function list()         { apt-cyg listfiles "$@"; }
 fi
