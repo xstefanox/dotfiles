@@ -41,6 +41,8 @@
     ~/.config/voxtype/config.toml:
         path:   voxtype/config.toml
         create: true
+        relink: true
+        if:     '! grep -qx 83RQ /sys/class/dmi/id/product_name'
     ~/.config/systemd/user/voxtype.service.d/override.conf:
         path:   systemd/user/voxtype.service.d/override.conf
         create: true
@@ -60,3 +62,13 @@
     ~/.config/kxkbrc:
         path:   kde/kxkbrc
         create: true
+
+# machine-specific links: in a separate block because they share the target with a link above
+- link:
+
+    # Voxtype on the Lenovo IdeaPad Slim 3 14IWC11: a lighter model, its GPU is too slow for the default one
+    ~/.config/voxtype/config.toml:
+        path:   voxtype/config.83RQ.toml
+        create: true
+        relink: true
+        if:     'grep -qx 83RQ /sys/class/dmi/id/product_name'

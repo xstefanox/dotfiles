@@ -1,0 +1,18 @@
+state_file = "auto"
+
+[hotkey]
+enabled = false
+
+[audio]
+device = "default"
+max_duration_secs = 300
+
+[whisper]
+model = "small"
+context_window_optimization = true
+language = "it"
+
+[output]
+mode = "type"
+driver_order = ["xdotool", "xclip"]
+fallback_to_clipboard = true
