@@ -183,11 +183,14 @@ function apply-preferences()
           fi
 
           # gnome-terminal preferences
-          gconftool --set /apps/gnome-terminal/profiles/Default/use_theme_colors    --type boolean false
-          gconftool --set /apps/gnome-terminal/profiles/Default/background_type     --type string  transparent
-          gconftool --set /apps/gnome-terminal/profiles/Default/background_darkness --type float   0.95
-          gconftool --set /apps/gnome-terminal/profiles/Default/background_color    --type string  "#0F4F199901B4"
-          gconftool --set /apps/gnome-terminal/profiles/Default/foreground_color    --type string  "#D3D3D7D7CFCF"
+          if command -v gconftool &> /dev/null
+          then
+              gconftool --set /apps/gnome-terminal/profiles/Default/use_theme_colors    --type boolean false
+              gconftool --set /apps/gnome-terminal/profiles/Default/background_type     --type string  transparent
+              gconftool --set /apps/gnome-terminal/profiles/Default/background_darkness --type float   0.95
+              gconftool --set /apps/gnome-terminal/profiles/Default/background_color    --type string  "#0F4F199901B4"
+              gconftool --set /apps/gnome-terminal/profiles/Default/foreground_color    --type string  "#D3D3D7D7CFCF"
+          fi
 
       fi
 
