@@ -13,7 +13,7 @@
   - `wt switch <branch>` switches to the worktree of an existing branch
   - `wt list` lists worktrees
   - `wt remove [<branch>]` removes a worktree (and its branch if merged)
-  - `wt merge --no-squash --stage none [<target>]` merges the current worktree's branch into the target (default branch if omitted), then removes the worktree and its branch. Use it instead of `git merge` when I ask to merge a branch locally. Always pass both flags: squash commits or stage changes only if I explicitly ask for it
+  - `wt merge --no-squash --stage none [<target>]` merges the current worktree's branch into the target (default branch if omitted), then removes the worktree and its local branch. Use it instead of `git merge` when I ask to merge a branch locally. Always pass both flags: squash commits or stage changes only if I explicitly ask for it. After the merge, if the branch exists on the remote, delete it there too (`git push origin --delete <branch>`), once the target branch containing its commits has been pushed.
 
 # Language
 
