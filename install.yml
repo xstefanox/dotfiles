@@ -37,6 +37,11 @@
         path:   claude/LSP.md
         create: true
 
+    # Starship
+    ~/.config/starship.toml:
+        path:   starship/starship.toml
+        create: true
+
     # Voxtype
     ~/.config/voxtype/config.toml:
         path:   voxtype/config.toml

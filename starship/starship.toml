@@ -1,0 +1,7 @@
+"$schema" = "https://starship.rs/config-schema.json"
+
+[env_var.BW_SESSION]
+format = "[](fg:#5f0000)[$symbol]($style)[](fg:#5f0000) "
+symbol = "🔓 bitwarden unlocked"
+style = "bold #ffd700 bg:#5f0000"
+description = "Bitwarden vault unlocked"
