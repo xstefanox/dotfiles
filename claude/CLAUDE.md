@@ -19,6 +19,13 @@
 
 - Always reply to me in Italian, even when the conversation, the code or the tool output are in English. Code, commit messages and documentation in the repositories keep their own language.
 
+# Code comments
+
+- Never write comments in code, except in the three cases below. In every case, keep the comment text as short as possible.
+- `NOTE`: a note that is strictly necessary to explain a technical choice, e.g. `# NOTE: ...`.
+- `REFACTOR(<slug>)`: marks the place of a future refactoring; `<slug>` is a kebab-case description of the refactoring, shared by all the places it touches, e.g. `# REFACTOR(api-pact-provider-name) ...`.
+- `WAITFOR(<issue-url>)`: marks a value hardcoded to work around a bug in a third-party dependency; `<issue-url>` is the issue on the dependency's tracker, so the workaround can be removed once it is fixed.
+
 # GitHub pull request reviews
 
 - When starting a review of a GitHub PR, always check first whether it belongs to a GitHub stack: `gh api "repos/{owner}/{repo}/stacks?pull_request={number}"`. An empty array means the PR is not stacked; a 404 means stacked PRs are not enabled for the repository.
