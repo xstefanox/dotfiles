@@ -26,6 +26,10 @@
 - `REFACTOR(<slug>)`: marks the place of a future refactoring; `<slug>` is a kebab-case description of the refactoring, shared by all the places it touches, e.g. `# REFACTOR(api-pact-provider-name) ...`.
 - `WAITFOR(<issue-url>)`: marks a value hardcoded to work around a bug in a third-party dependency; `<issue-url>` is the issue on the dependency's tracker, so the workaround can be removed once it is fixed.
 
+# GitHub pull request references
+
+- Never refer to a pull request by its bare number: write `<repo>#<number> **"<title>"**` (the title in bold, which the terminal renders in blue), e.g. suite-api#677 **"fix(deps): update dependency uvicorn to >=0.56.0,<0.57.0"**. Fetch the title with `gh pr view` if you don't already have it.
+
 # GitHub pull request reviews
 
 - When starting a review of a GitHub PR, always check first whether it belongs to a GitHub stack: `gh api "repos/{owner}/{repo}/stacks?pull_request={number}"`. An empty array means the PR is not stacked; a 404 means stacked PRs are not enabled for the repository.
