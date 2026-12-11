@@ -8,6 +8,7 @@
 - Before creating a branch/worktree, always ask me to confirm the branch name with an interactive prompt (use the `AskUserQuestion` tool, proposing the intended name), and only proceed once I have confirmed or corrected it.
 - When proposing a branch name, always follow the Conventional Branch standard (https://conventional-branch.github.io): `<type>/<description>`, where `<type>` is one of `feature`, `bugfix`, `hotfix`, `release`, `chore`, always spelled out in full (never abbreviations such as `feat` or `fix`), and `<description>` is lowercase kebab-case (optionally prefixed by the ticket/issue id, e.g. `feature/issue-123-add-login`).
 - When renaming a branch, also realign its worktree directory: run `git branch -m <old> <new>`, then `wt step relocate` (experimental), and check with `wt list` that the worktree is no longer marked ⚐. Do not ask for confirmation of the new name: I provide it.
+- When giving me commands to run in a worktree, never use `cd <worktree path>`: assume I am already in the project directory and start with `wt switch <branch>`.
 - Manage worktrees with the Worktrunk `wt` CLI directly (do not use any worktrunk skill):
   - `wt switch --create <branch>` creates a worktree for a new branch and switches to it
   - `wt switch <branch>` switches to the worktree of an existing branch
