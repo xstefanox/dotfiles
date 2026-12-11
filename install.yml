@@ -36,6 +36,9 @@
     ~/.claude/LSP.md:
         path:   claude/LSP.md
         create: true
+    ~/.claude/skills/multi-pr-review/SKILL.md:
+        path:   claude/skills/multi-pr-review/SKILL.md
+        create: true
 
     # Starship
     ~/.config/starship.toml:
