@@ -57,7 +57,7 @@ Schema:
 ## Phase 4: plan and order
 
 - One step per stack (bottom-up merge order), one step per client + server pair, and one final step for the independent PRs.
-- Write the plan in the state file, show it to the user with every PR as `<repo>#<n> **"<title>"**`, then print the recap.
+- Write the plan in the state file, show it to the user, then print the recap.
 
 ## Recap (approved format)
 
@@ -67,7 +67,7 @@ Legend: ⚪ todo · 🟡 in progress · 🟢 OK / merged · 🔴 blocked / chang
 
 | Step | PR | Size | CI | Review | Merge |
 |---|---|---|---|---|---|
-| 1 | repo#n **"short title…"** | +a/−d | 🟢 | ⚪ | ⚪ |
+| 1 | <PR> | +a/−d | 🟢 | ⚪ | ⚪ |
 
 Add a short note below the table for: who reviewed, open review requests.
 
