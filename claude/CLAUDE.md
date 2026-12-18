@@ -2,6 +2,10 @@
 @LSP.md
 @PROJECTS.md
 
+# Project instructions
+
+Before reading, editing or running anything in a project listed in PROJECTS.md other than the one the session started in, read the `AGENTS.md` at the root of the checkout or worktree you are about to use, if it exists, and follow it for that project only. Tell subagents working there to do the same.
+
 # Branches and worktrees
 
 - Whenever a branch is mentioned (creating, switching, starting work on one), implicitly work in a dedicated git worktree for that branch instead of switching branches in the main checkout.
