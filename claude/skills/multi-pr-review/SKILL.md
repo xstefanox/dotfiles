@@ -92,6 +92,27 @@ Schema:
 - One step per stack (bottom-up merge order), one step per client + server pair, and one final step for the independent PRs.
 - Write the plan in the state file, show it to the user, then print the recap.
 
+## Verification tool exceptions
+
+A PR must not add exceptions to the configuration of the verification tools. Check every PR for it, follow-up commits included, comparing with its base. Read every changed tool configuration and CI file in full diff, and search the added lines for inline suppressions.
+
+An exception is anything that makes a check see less or accept more, for example:
+- inline suppressions: `eslint-disable`, `biome-ignore`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`, `# pragma: no cover`, `//nolint`, `#[allow(...)]`, `gitleaks:allow`, `hadolint ignore`;
+- configuration: a rule disabled or downgraded, a new ignore/exclude/allow-list entry (`biome.json`, `eslint.config.*`, `knip.json`, `tsconfig*.json`, `pyproject.toml`, `mypy.ini`, `.coveragerc`, `pytest.ini`, `.gitleaks*`, `.trivyignore`, `.hadolint*`);
+- thresholds and baselines: lower coverage, a higher violation baseline (e.g. `test/i18n-baseline.json`);
+- execution: a check, hook or CI step removed, made optional (`continue-on-error`, `|| true`) or narrowed to fewer files; a test skipped, deselected or marked as expected to fail.
+
+For each exception, show this warning (in Italian) as soon as it is found, before any verdict or recap, and repeat it below every recap while the PR head still has it:
+
+> ⚠️ **ECCEZIONE AI CONTROLLI** — <repo>#<num> **"<title>"**
+> - Strumento: <tool>
+> - Dove: `<path>:<line>`
+> - Eccezione: `<added or changed line>`
+> - Cosa non viene più controllato: <effect>
+> - Motivo dichiarato dall'autore: <reason, or "nessuno">
+
+Do not post a review on a PR with a new exception, neither APPROVE nor REQUEST_CHANGES, until the user has decided how to treat it. Record the exception and the decision in the PR `notes` of the state file.
+
 ## Recap (approved format)
 
 Print it before starting, and after every completed step. Refresh CI/review/merge from GitHub first.
@@ -106,6 +127,7 @@ Add a short note below the table for: who reviewed, open review requests.
 
 ## Verdict rule (set by the user, 2026-12-08; auto-approve and auto-post 2026-12-19)
 
+- A PR with a new verification tool exception is never posted automatically (see *Verification tool exceptions*).
 - No finding and no open earlier point → **APPROVE automatically**, without asking: post the review (`pull_request_review_write` `create`, `event: APPROVE`, `commitID` = head sha) with a one-line summary of what was checked (agent guides, contract), or `Thanks, all the points are fixed (<sha>).` on a follow-up.
 - Otherwise apply the rule below and **post the review automatically**, without asking: `REQUEST_CHANGES` or `APPROVE` with the findings as numbered points in the body (`commitID` = head sha). Only the classification of a finding that does not clearly fit one kind needs the user: ask it, then post.
 
@@ -125,6 +147,7 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
      - Read the commits after my last reviewed commit (`get_commits`, `get_commit`) and the incremental diff `<last reviewed commit>...<head>` (compare: `gh api` fallback) (after a force-push, if the old commit is unreachable, re-read the whole PR diff).
      - For each earlier point: **fixed** (cite the commit sha), **settled by a reply** (the author's argument is technically right), or **open** (not fixed, or the reply does not hold: restate it, answering the argument).
      - Review the new code with all the rules of this step: fixes can bring new problems.
+   - Verification tool exceptions: apply the section of that name to the whole diff (on a follow-up, to the new commits).
    - Server PRs that add enum values to a response: search the open client PRs and the client default branch for closed unions or switches over that enum without a fallback; a missing case is a finding on the client PR (a), even when the PRs are not related.
    - Pact contract changes: when the provider CI log does not show which consumer versions were verified, mark the contract finding as unconfirmed and check the verification results on PactFlow.
    - CI failures and other technical facts (e.g. a Gitleaks hit: real secret or test value? what fix?): investigate them yourself and give the user the answer and the fix. Never ask the user about facts in code they did not write; ask only for judgment calls (verdict kind).
