@@ -1,11 +1,37 @@
 ---
 name: multi-pr-review
-description: Plan and run the review and merge of many open GitHub PRs across one org (several repos) over multiple days. Finds the PRs, detects git stacks, groups related PRs, writes a review/merge order, keeps a durable state file and prints a colored recap after every step. Use when the user asks to review a list/search/view of PRs together, including two or more PRs given as URLs or numbers (e.g. a client + server pair), or to resume such a campaign.
+description: Plan and run the review and merge of the open GitHub PRs opened by thevot in the top-deliverability org (several repos) over multiple days. Finds the PRs, detects git stacks and configures them as GitHub stacks, groups related PRs, checks each PR against the repo agent guides (AGENTS.md), follows up on already reviewed PRs, approves the PRs with nothing left to comment, keeps a durable state file and prints a colored recap after every step. Use when the user asks to review a list/search/view of PRs together, including two or more PRs given as URLs or numbers (e.g. a client + server pair), or to resume such a campaign.
 ---
 
 # Multi-PR review campaign
 
 STATUS: DRAFT. Phases 1-4 are validated (2026-12-08). Phase 5 is not validated yet: follow it, then propose updates to this file with the user's OK.
+
+## Scope
+
+- Only PRs opened by `thevot` in the `top-deliverability` org. Ignore every other author and org, even when listed in a view or search.
+- Reviewer: the authenticated user (`get_me`).
+
+## GitHub access
+
+Use the GitHub MCP tools (`mcp__github__*`) for everything they cover. Fall back to `gh` / `gh api` only for what they do not provide:
+
+| Need | MCP tool | Fallback (no MCP equivalent) |
+|---|---|---|
+| Find PRs | `search_pull_requests` | |
+| PR details, diff, files, commits, reviews, review threads, conversation comments, check runs | `pull_request_read` (`get`, `get_diff`, `get_files`, `get_commits`, `get_reviews`, `get_review_comments`, `get_comments`, `get_check_runs`) | |
+| File at a ref (e.g. AGENTS.md on the base) | `get_file_contents` (`ref`) | |
+| Commit details | `get_commit` | |
+| Retarget a PR base | `update_pull_request` (`base`) | |
+| Post a review (approve, request changes, inline comments) | `pull_request_review_write` (`create`, or pending + `add_comment_to_pending_review` + `submit_pending`) | |
+| Reply in a review thread / resolve it | `add_reply_to_pull_request_comment` / `pull_request_review_write` (`resolve_thread`) | |
+| Merge | `merge_pull_request` (`expectedHeadSha`) | |
+| GitHub stacks (read, create, add) | | `gh api repos/{owner}/{repo}/stacks...` |
+| Compare two commits (stack detection, incremental diff, `behind_by`) | | `gh api repos/{owner}/{repo}/compare/<a>...<b>` |
+| CI job logs (Pact verifier, failures) | | `gh run view <run-id> --log-failed` / `gh api .../actions/jobs/<id>/logs` |
+| Check runs of a non-PR commit (merge commit on the base) | | `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` |
+| Repo merge methods allowed | | `gh api repos/{owner}/{repo}` |
+| Search in code at a ref | | local clone: `git fetch origin pull/<n>/head:pr-<n>`, `git grep <pattern> <ref>` |
 
 ## State
 
@@ -28,22 +54,28 @@ Schema:
 
 ## Reading code
 
-- Read files and diffs only with `git cat-file blob <ref>:<path>`, `git grep` and `gh api -H "Accept: application/vnd.github.diff" repos/{owner}/{repo}/pulls/{n}` (save to a file in the scratchpad). Do not use `git show` or `gh pr diff`: their output can be filtered and truncated (RTK).
-- Fetch PR heads locally with `git fetch origin pull/<n>/head:pr-<n>`.
+- PR diff: `pull_request_read` (`get_diff`); changed files: `get_files`. Files at a ref: `get_file_contents` with `ref` = the PR head (or base) sha.
+- Fallbacks only (see GitHub access): incremental diff with `gh api -H "Accept: application/vnd.github.diff" repos/{owner}/{repo}/compare/<a>...<b>` saved to a file in the scratchpad; code search at a ref with `git grep` / `git cat-file blob <ref>:<path>` in the local clone after `git fetch origin pull/<n>/head:pr-<n>`. Do not use `git show` or `gh pr diff`: their output can be filtered and truncated (RTK).
 
 ## Phase 1: find the PRs
 
 - A saved view URL (`github.com/pulls/SSC_...`) cannot be resolved through the API. Fall back to search and tell the user the query used; ask for the exact filters if the list may differ.
-- Query: `gh api graphql` search `org:<org> is:pr is:open draft:false archived:false` (type ISSUE, first 100). Ignore drafts unless asked.
-- Keep for each PR: repo, number, title, author, baseRefName, headRefName, baseRefOid, headRefOid.
-- When re-checking for new PRs, ignore bot PRs (e.g. renovate[bot]) unless the user asks for them.
+- Query: `search_pull_requests` with `org:top-deliverability is:open draft:false archived:false author:thevot` (perPage 100). Ignore drafts unless asked.
+- For each PR, `pull_request_read` `get` (base/head ref and sha, size) and `get_reviews` (my reviews: state, commit_id, submitted_at). Keep: repo, number, title, author, base ref/sha, head ref/sha, my reviews.
+- Classify each PR from my reviews: **new** (no review of mine), **in progress** (my last review is CHANGES_REQUESTED or COMMENTED), **approved, unchanged** (my last review is APPROVED on the current head: nothing to do), **approved, changed** (APPROVED, but the head moved: follow-up on the new commits only).
 
 ## Phase 2: detect stacks
 
-- GitHub stack per PR: `gh api "repos/{owner}/{repo}/stacks?pull_request={n}"` (`[]` = not stacked, 404 = feature off).
-- Git stack: a PR is stacked on another if its base is the other's head branch, or if `compare/<A.headOid>...<B.headOid>` returns status `ahead` (B contains A). Check every pair in the same repo, in parallel.
-- Also list the commits of each PR (`pulls/{n}/commits`) to catch shared or cherry-picked commits.
-- Configure a GitHub stack only when PRs are already stacked in git. GitHub stacks are per repo: cross-repo dependencies stay in the plan only. (Stack creation: not validated yet.)
+- GitHub stack per PR (no MCP tool): `gh api "repos/{owner}/{repo}/stacks?pull_request={n}"` (`[]` = not stacked, 404 = feature off).
+- Git stack: a PR is stacked on another if its base is the other's head branch, or if `gh api repos/{owner}/{repo}/compare/<A.headOid>...<B.headOid>` (no MCP tool) returns status `ahead` (B contains A). Check every pair in the same repo, in parallel.
+- Also list the commits of each PR (`pull_request_read` `get_commits`) to catch shared or cherry-picked commits.
+- Configure a GitHub stack only when PRs are already stacked in git. GitHub stacks are per repo: cross-repo dependencies stay in the plan only.
+- For every git stack (bottom → top) not already configured as such on GitHub, configure it without asking:
+  - Each PR's base must be the head branch of the PR below. When it is not (e.g. B targets `main` but contains A), retarget it with `update_pull_request` (`base` = A's head branch).
+  - Stack creation has no MCP tool. None of the PRs in a stack: `gh api -X POST repos/{owner}/{repo}/stacks --input -` with `{"pull_requests": [<bottom>, ..., <top>]}`.
+  - Lower part already a stack: `gh api -X POST repos/{owner}/{repo}/stacks/<stack_number>/add --input -` with the new PRs, from the current top upward.
+  - On 422, read the error, fix the cause (usually the base chain) and retry once; otherwise report it. On 404 (feature off) report it and skip the repo.
+  - Report the stacks created or extended (and the retargeted bases) below the recap.
 
 ## Phase 3: group by branch dependencies
 
@@ -71,7 +103,10 @@ Legend: ⚪ todo · 🟡 in progress · 🟢 OK / merged · 🔴 blocked / chang
 
 Add a short note below the table for: who reviewed, open review requests.
 
-## Verdict rule (set by the user, 2026-12-08)
+## Verdict rule (set by the user, 2026-12-08; auto-approve and auto-post 2026-12-19)
+
+- No finding and no open earlier point → **APPROVE automatically**, without asking: post the review (`pull_request_review_write` `create`, `event: APPROVE`, `commitID` = head sha) with a one-line summary of what was checked (agent guides, contract), or `Thanks, all the points are fixed (<sha>).` on a follow-up.
+- Otherwise apply the rule below and **post the review automatically**, without asking: `REQUEST_CHANGES` or `APPROVE` with the findings as numbered points in the body (`commitID` = head sha). Only the classification of a finding that does not clearly fit one kind needs the user: ask it, then post.
 
 Request changes if the PR has at least one finding of these kinds, otherwise Approve (with comments):
 - RC: (a) a feature does not work; (b) wrong data or results, shown to the user or collected for the team (e.g. analytics double counting); (c) the PR does not do what its title/description promises; (d) incomplete client/server contract (Pact, HTTP codes); (e) security or abuse risk; (f) violation of the project architecture; (h) dead or unused code; (i) weak tests.
@@ -83,10 +118,17 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
 
 1. Set the step to `doing`, print the recap.
 2. Review = reading the code; never run tests, builds or the app (CI does it). Review the PRs of the step together: read each diff against its own base (for a stacked PR, the PR below it), check CI failures.
+   - Agent guides, with special care: read `AGENTS.md` (and `CLAUDE.md`) **from the PR's base branch**, at the repo root and in every directory the PR touches (`get_file_contents` with `ref` = the base sha, on the root and on each touched directory, looking for `AGENTS.md` / `CLAUDE.md`). Check every added or changed line against every rule that applies to it; each violation is a finding quoting the rule and its section (e.g. "AGENTS.md §1 *No comments*"). Legacy violations in existing code are no precedent. If the PR edits a guide, review that change too and apply the new rules to the rest of the PR.
+   - Already reviewed PRs (**in progress** / **approved, changed**): follow-up instead of a full review.
+     - Collect my open points (numbered points in my review bodies from `get_reviews`, my inline threads from `get_review_comments`) and the author's comments and replies after my last review (`get_comments`, thread comments).
+     - Read the commits after my last reviewed commit (`get_commits`, `get_commit`) and the incremental diff `<last reviewed commit>...<head>` (compare: `gh api` fallback) (after a force-push, if the old commit is unreachable, re-read the whole PR diff).
+     - For each earlier point: **fixed** (cite the commit sha), **settled by a reply** (the author's argument is technically right), or **open** (not fixed, or the reply does not hold: restate it, answering the argument).
+     - Review the new code with all the rules of this step: fixes can bring new problems.
+   - Server PRs that add enum values to a response: search the open client PRs and the client default branch for closed unions or switches over that enum without a fallback; a missing case is a finding on the client PR (a), even when the PRs are not related.
    - Pact contract changes: when the provider CI log does not show which consumer versions were verified, mark the contract finding as unconfirmed and check the verification results on PactFlow.
    - CI failures and other technical facts (e.g. a Gitleaks hit: real secret or test value? what fix?): investigate them yourself and give the user the answer and the fix. Never ask the user about facts in code they did not write; ask only for judgment calls (verdict kind).
    - Pact failures: read in the verifier log which consumer versions are verified ("currently deployed to <env>", "latest version from the main branch") and the `Failures:` summary. Do not guess the culprit from branch names: a broken contract already on the consumer main branch fails every provider PR.
-3. Report findings to the user neutrally; the user decides the verdict (Approve / Request changes) unless they stated a verdict rule. Post nothing on GitHub (comments, reviews, approvals) and merge nothing without the user's explicit OK for that action.
+3. Post the review as the Verdict rule says (no OK needed, with or without findings), then report to the user the findings and the verdict posted. GitHub stack configuration (Phase 2) needs no OK either. Merge nothing without the user's explicit OK for that action.
 4. Set the step to `done`, update the state file, print the recap.
 5. Propose the lessons learned as edits to this skill.
 
@@ -98,8 +140,9 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
 
 - Before merging a Pact consumer PR, check that every new provider state (`.given(...)`) it adds already has a handler on the provider's default branch. If not, the provider handler must be merged first. (with the user's explicit OK)
 
-- Use a merge method the repo allows (`gh api repos/{o}/{r}`: allow_squash_merge / allow_merge_commit / allow_rebase_merge); pass `--match-head-commit <full sha>`.
-- Before each merge: approved, CI green, `mergeable_state == clean`, AND the PR head is up to date with the base (`compare/<base>...<head>` has `behind_by == 0`). A green CI on a stale head does not cover the merged result: two PRs that are each green can break the base together (e.g. import order after a squash). If behind, ask the author to rebase, or wait for CI on the updated head.
-- Merge one PR at a time; after each merge check the base branch CI before the next.
+- Merge with `merge_pull_request`, passing `expectedHeadSha` = the full head sha and a `merge_method` the repo allows (read allow_squash_merge / allow_merge_commit / allow_rebase_merge with `gh api repos/{o}/{r}`: no MCP tool).
+- Before each merge: approved, CI green (`get_check_runs`), `mergeable_state == clean` (`get`), AND the PR head is up to date with the base (`gh api .../compare/<base>...<head>` has `behind_by == 0`). A green CI on a stale head does not cover the merged result: two PRs that are each green can break the base together (e.g. import order after a squash). If behind, ask the author to rebase, or wait for CI on the updated head.
+- Stacks: merge a GitHub stack in one go with GitHub's stack feature, i.e. merge the top PR of the stack (`merge_pull_request` on the top PR): all the PRs of the stack are merged together and a single pipeline runs on the base. Run the checks above on every PR of the stack (approved, CI green, `mergeable_state == clean`) and `behind_by == 0` on the bottom PR against the base. Never merge a stack one PR at a time.
+- Non-stacked PRs: merge one PR at a time; after each merge check the base branch CI before the next.
 - Waiting for a pipeline: poll the check-runs of the merge commit until all are `completed` and no new one appears for 1-2 minutes. Do not wait for a job by name (names vary, e.g. `Deployment / Release`). Keep each wait script under the REPL time limit and loop across calls.
 - Respect client/server merge order: a Pact consumer fix must be on the consumer main branch before the provider PR that verifies it.
