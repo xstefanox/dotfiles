@@ -26,6 +26,7 @@ Use the GitHub MCP tools (`mcp__github__*`) for everything they cover. Fall back
 | Post a review (approve, request changes, inline comments) | `pull_request_review_write` (`create`, or pending + `add_comment_to_pending_review` + `submit_pending`) | |
 | Reply in a review thread / resolve it | `add_reply_to_pull_request_comment` / `pull_request_review_write` (`resolve_thread`) | |
 | Merge | `merge_pull_request` (`expectedHeadSha`) | |
+| Merge a stack (top PR) | | `gh api -X PUT repos/{owner}/{repo}/pulls/<top>/merge-async` + poll `.../merge-async/<uuid>` |
 | GitHub stacks (read, create, add) | | `gh api repos/{owner}/{repo}/stacks...` |
 | Compare two commits (stack detection, incremental diff, `behind_by`) | | `gh api repos/{owner}/{repo}/compare/<a>...<b>` |
 | CI job logs (Pact verifier, failures) | | `gh run view <run-id> --log-failed` / `gh api .../actions/jobs/<id>/logs` |
@@ -142,7 +143,7 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
 
 - Merge with `merge_pull_request`, passing `expectedHeadSha` = the full head sha and a `merge_method` the repo allows (read allow_squash_merge / allow_merge_commit / allow_rebase_merge with `gh api repos/{o}/{r}`: no MCP tool).
 - Before each merge: approved, CI green (`get_check_runs`), `mergeable_state == clean` (`get`), AND the PR head is up to date with the base (`gh api .../compare/<base>...<head>` has `behind_by == 0`). A green CI on a stale head does not cover the merged result: two PRs that are each green can break the base together (e.g. import order after a squash). If behind, ask the author to rebase, or wait for CI on the updated head.
-- Stacks: merge a GitHub stack in one go with GitHub's stack feature, i.e. merge the top PR of the stack (`merge_pull_request` on the top PR): all the PRs of the stack are merged together and a single pipeline runs on the base. Run the checks above on every PR of the stack (approved, CI green, `mergeable_state == clean`) and `behind_by == 0` on the bottom PR against the base. Never merge a stack one PR at a time.
+- Stacks: merge a GitHub stack in one go by merging its top PR with the asynchronous endpoint (no MCP tool; `merge_pull_request` returns 403 on stacked PRs): `gh api -X PUT repos/{o}/{r}/pulls/<top>/merge-async --input -` with `{"sha": "<top head sha>", "merge_method": "<allowed method>"}`, then poll `GET repos/{o}/{r}/pulls/<top>/merge-async/<uuid>` until `status` is `merged` (or `failed`). All the open PRs below it are merged with it. Run the checks above on every PR of the stack (approved, CI green, `mergeable_state == clean`) and `behind_by == 0` on the bottom PR against the base. Never merge a stack one PR at a time.
 - Non-stacked PRs: merge one PR at a time; after each merge check the base branch CI before the next.
 - Waiting for a pipeline: poll the check-runs of the merge commit until all are `completed` and no new one appears for 1-2 minutes. Do not wait for a job by name (names vary, e.g. `Deployment / Release`). Keep each wait script under the REPL time limit and loop across calls.
 - Respect client/server merge order: a Pact consumer fix must be on the consumer main branch before the provider PR that verifies it.
