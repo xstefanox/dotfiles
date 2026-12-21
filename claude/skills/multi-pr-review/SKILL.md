@@ -32,7 +32,7 @@ Use the GitHub MCP tools (`mcp__github__*`) for everything they cover. Fall back
 | CI job logs (Pact verifier, failures) | | `gh run view <run-id> --log-failed` / `gh api .../actions/jobs/<id>/logs` |
 | Check runs of a non-PR commit (merge commit on the base) | | `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` |
 | Repo merge methods allowed | | `gh api repos/{owner}/{repo}` |
-| Search in code at a ref | | local clone: `git fetch origin pull/<n>/head:pr-<n>`, `git grep <pattern> <ref>` |
+| Search in code at a ref | | existing checkout (`PROJECTS.md`): `git fetch origin pull/<n>/head`, `git grep <pattern> <ref>` |
 
 ## State
 
