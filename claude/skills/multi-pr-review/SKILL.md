@@ -56,7 +56,7 @@ Schema:
 ## Reading code
 
 - PR diff: `pull_request_read` (`get_diff`); changed files: `get_files`. Files at a ref: `get_file_contents` with `ref` = the PR head (or base) sha.
-- Fallbacks only (see GitHub access): incremental diff with `gh api -H "Accept: application/vnd.github.diff" repos/{owner}/{repo}/compare/<a>...<b>` saved to a file in the scratchpad; code search at a ref with `git grep` / `git cat-file blob <ref>:<path>` in the local clone after `git fetch origin pull/<n>/head:pr-<n>`. Do not use `git show` or `gh pr diff`: their output can be filtered and truncated (RTK).
+- Fallbacks only (see GitHub access): incremental diff with `gh api -H "Accept: application/vnd.github.diff" repos/{owner}/{repo}/compare/<a>...<b>` saved to a file in the scratchpad; code search at a ref with `git grep` / `git cat-file blob <ref>:<path>` in the existing checkout listed in `PROJECTS.md` (never a new clone) after `git fetch origin pull/<n>/head`. Do not use `git show` or `gh pr diff`: their output can be filtered and truncated (RTK).
 
 ## Phase 1: find the PRs
 
@@ -144,7 +144,8 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
    - Agent guides, with special care: read `AGENTS.md` (and `CLAUDE.md`) **from the PR's base branch**, at the repo root and in every directory the PR touches (`get_file_contents` with `ref` = the base sha, on the root and on each touched directory, looking for `AGENTS.md` / `CLAUDE.md`). Check every added or changed line against every rule that applies to it; each violation is a finding quoting the rule and its section (e.g. "AGENTS.md §1 *No comments*"). Legacy violations in existing code are no precedent. If the PR edits a guide, review that change too and apply the new rules to the rest of the PR.
    - Already reviewed PRs (**in progress** / **approved, changed**): follow-up instead of a full review.
      - Collect my open points (numbered points in my review bodies from `get_reviews`, my inline threads from `get_review_comments`) and the author's comments and replies after my last review (`get_comments`, thread comments).
-     - Read the commits after my last reviewed commit (`get_commits`, `get_commit`) and the incremental diff `<last reviewed commit>...<head>` (compare: `gh api` fallback) (after a force-push, if the old commit is unreachable, re-read the whole PR diff).
+     - Read the commits after my last reviewed commit (`get_commits`, `get_commit`) and the incremental diff `<last reviewed commit>...<head>` (compare: `gh api` fallback). After a rebase, compare the two versions of the PR instead, saving the output to a file in the scratchpad: `git range-diff <old base>..<last reviewed commit> <new base>..<head>`. If the old commit is unreachable, re-read the whole PR diff.
+     - Read the commits landed on the base branch since my last review and check whether they invalidate anything in the PR (renamed or removed routes, new rules in the agent guides).
      - For each earlier point: **fixed** (cite the commit sha), **settled by a reply** (the author's argument is technically right), or **open** (not fixed, or the reply does not hold: restate it, answering the argument).
      - Review the new code with all the rules of this step: fixes can bring new problems.
    - Verification tool exceptions: apply the section of that name to the whole diff (on a follow-up, to the new commits).
