@@ -102,7 +102,7 @@ An exception is anything that makes a check see less or accept more, for example
 - thresholds and baselines: lower coverage, a higher violation baseline (e.g. `test/i18n-baseline.json`);
 - execution: a check, hook or CI step removed, made optional (`continue-on-error`, `|| true`) or narrowed to fewer files; a test skipped, deselected or marked as expected to fail.
 
-For each exception, show this warning (in Italian) as soon as it is found, before any verdict or recap, and repeat it below every recap while the PR head still has it:
+For each exception, show this warning (in Italian) as soon as it is found, before any verdict or recap, and repeat it below every recap only while the user has not decided yet. It always ends with the question and its options (see *Closing line*):
 
 > ⚠️ **ECCEZIONE AI CONTROLLI** — <repo>#<num> **"<title>"**
 > - Strumento: <tool>
@@ -110,8 +110,9 @@ For each exception, show this warning (in Italian) as soon as it is found, befor
 > - Eccezione: `<added or changed line>`
 > - Cosa non viene più controllato: <effect>
 > - Motivo dichiarato dall'autore: <reason, or "nessuno">
+> - **DECISIONE RICHIESTA**: <question with the options>
 
-Do not post a review on a PR with a new exception, neither APPROVE nor REQUEST_CHANGES, until the user has decided how to treat it. Record the exception and the decision in the PR `notes` of the state file.
+Do not post a review on a PR with a new exception, neither APPROVE nor REQUEST_CHANGES, until the user has decided how to treat it. Record the exception and the decision in the PR `notes` of the state file. Once the user has decided, never print the warning again: the block means "a decision is needed from you".
 
 ## Recap (approved format)
 
@@ -160,6 +161,13 @@ Request changes if the PR has at least one finding of these kinds, otherwise App
 ## Recap sections
 
 - Print the recap as two tables: "Aperte" (open PRs, in merge order) and "Mergiate" (merged or closed PRs, with the merge commit and who merged it when it was not me). Never collapse rows.
+
+## Closing line
+
+- Every report ends with one of these lines, nothing after it:
+  - `Nessuna decisione richiesta.`
+  - the numbered list of the decisions needed from the user, each with its options.
+- The ⚠️ block is printed only when a decision is needed; it is never a status report.
 
 ## Merging
 

@@ -6,6 +6,14 @@
 
 Before reading, editing or running anything in a project listed in PROJECTS.md other than the one the session started in, read the `AGENTS.md` at the root of the checkout or worktree you are about to use, if it exists, and follow it for that project only. Tell subagents working there to do the same.
 
+# Scope
+
+- When I ask a question, only answer it: do not run any action (no edits, commits, pushes, merges, memory writes).
+- Do only what I ask. Anything not required by the request or by the official documentation (extra job, check, file, line, refactor, cleanup) must not be implemented: propose it and wait for my yes.
+- Never take any initiative. Run only the actions I explicitly asked for, on the targets I named. A generic "go ahead" never authorizes changes to a remote machine or shared environment: ask, naming the exact command and target.
+- If something I did not ask for looks necessary, or you want to do something differently from what I asked, stop and propose it. Do not act until I say yes.
+- Before every commit, check each hunk of the diff against the request and drop what you cannot tie to it.
+
 # Branches and worktrees
 
 - Whenever a branch is mentioned (creating, switching, starting work on one), implicitly work in a dedicated git worktree for that branch instead of switching branches in the main checkout.
@@ -28,7 +36,7 @@ Before reading, editing or running anything in a project listed in PROJECTS.md o
 # Code comments
 
 - Never write comments in code, except in the three cases below. In every case, keep the comment text as short as possible.
-- `NOTE`: a note that is strictly necessary to explain a technical choice, e.g. `# NOTE: ...`.
+- `NOTE`: a note that is strictly necessary to explain a technical choice, e.g. `# NOTE ...`.
 - `REFACTOR(<slug>)`: marks the place of a future refactoring; `<slug>` is a kebab-case description of the refactoring, shared by all the places it touches, e.g. `# REFACTOR(api-pact-provider-name) ...`.
 - `WAITFOR(<issue-url>)`: marks a value hardcoded to work around a bug in a third-party dependency; `<issue-url>` is the issue on the dependency's tracker, so the workaround can be removed once it is fixed.
 
