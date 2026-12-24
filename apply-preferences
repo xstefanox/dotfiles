@@ -1,4 +1,8 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
+BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+source "${BASEDIR}/bashrc.d/package-manager.sh"
 
 #########################
 ## DESKTOP PREFERENCES ##
@@ -196,3 +200,232 @@ function apply-preferences()
 
   fi
 }
+
+#########
+## GIT ##
+#########
+
+function apply-preferences-git()
+{
+  if which git &> /dev/null
+  then
+
+    # include the versioned Git configuration
+    git config --global include.path '~/.gitconfig.global'
+
+    # disabled on OSX: this creates a daemon and a warning is always raised when closing the terminal
+    if [[ $OSTYPE != darwin* ]]
+    then
+        git config --global credential.helper cache
+    fi
+
+    git config --global color.status.added     "green $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.status.changed   "yellow $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.status.untracked "red $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.status.unmerged  "red $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.diff.meta "blue $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.diff.frag "magenta $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.diff.old  "red $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.diff.new  "green $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.branch.current  "green $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+    git config --global color.branch.remote   "red $([[ $OSTYPE == linux* || $OSTYPE == cygwin ]] && echo bold)"
+
+  else
+    gum log --level error "git not found in PATH"
+  fi
+}
+
+########################
+## CLAUDE PREFERENCES ##
+########################
+
+# Registers the user-scoped MCP servers of Claude Code.
+# The Grafana service account tokens are not versioned: they are read from
+# GRAFANA_TD_PROD_TOKEN / GRAFANA_TD_DEV_TOKEN if set, otherwise prompted for.
+# Leaving a prompt empty keeps the already registered Grafana server untouched.
+function apply-preferences-claude-mcp()
+{
+    local packages=()
+    local grafana_prod_token="${GRAFANA_TD_PROD_TOKEN:-}"
+    local grafana_dev_token="${GRAFANA_TD_DEV_TOKEN:-}"
+
+    command -v claude &> /dev/null || packages+=(claude-code)
+    command -v mcp-grafana &> /dev/null || packages+=(mcp-grafana-bin)
+
+    if (( ${#packages[@]} > 0 ))
+    then
+        gum log --level info "Installing the packages: ${packages[*]}"
+        add "${packages[@]}" || return 1
+    fi
+
+    if ! command -v gh &> /dev/null
+    then
+        gum log --level error "gh not found, install it first"
+        return 1
+    fi
+
+    if ! command -v docker &> /dev/null
+    then
+        gum log --level error "docker not found, install it first: the github MCP server runs in a container"
+        return 1
+    fi
+
+    if ! gh auth status &> /dev/null
+    then
+        gum log --level warn "gh is not authenticated, the github MCP server will not work until you run 'gh auth login'"
+    fi
+
+    _claude_mcp_replace()
+    {
+        local name="$1"
+        shift
+        claude mcp remove --scope user "${name}" &> /dev/null
+        gum log --level info "Registering the ${name} MCP server"
+        claude mcp add --scope user "${name}" "$@" > /dev/null
+    }
+
+    # shellcheck disable=SC2016 # $(gh auth token) must be expanded at server startup, not now
+    _claude_mcp_replace github -- sh -c 'GITHUB_PERSONAL_ACCESS_TOKEN=$(gh auth token) exec docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server'
+    if command -v mcp-server-fetch &> /dev/null
+    then
+        _claude_mcp_replace fetch -- mcp-server-fetch --no-readability-js
+    else
+        gum log --level warn "mcp-server-fetch not found, install it manually (e.g. 'pipx install mcp-server-fetch') and run this function again: skipping the fetch MCP server"
+    fi
+    _claude_mcp_replace context7 --transport http https://mcp.context7.com/mcp
+
+    if [[ -z "${grafana_prod_token}" ]]
+    then
+        grafana_prod_token=$(gum input --password --header "Grafana PROD service account token (empty to skip)")
+    fi
+
+    if [[ -n "${grafana_prod_token}" ]]
+    then
+        _claude_mcp_replace grafana-td-prod \
+            --env GRAFANA_URL=https://grafana.deliverability.email \
+            --env GRAFANA_SERVICE_ACCOUNT_TOKEN="${grafana_prod_token}" \
+            -- mcp-grafana --disable-write --usage-stats disabled
+    else
+        gum log --level info "Skipping the grafana-td-prod MCP server"
+    fi
+
+    if [[ -z "${grafana_dev_token}" ]]
+    then
+        grafana_dev_token=$(gum input --password --header "Grafana DEV service account token (empty to skip)")
+    fi
+
+    if [[ -n "${grafana_dev_token}" ]]
+    then
+        _claude_mcp_replace grafana-td-dev \
+            --env GRAFANA_URL=https://grafana.deliverability.dev \
+            --env GRAFANA_SERVICE_ACCOUNT_TOKEN="${grafana_dev_token}" \
+            -- mcp-grafana --usage-stats disabled
+    else
+        gum log --level info "Skipping the grafana-td-dev MCP server"
+    fi
+
+    unset -f _claude_mcp_replace
+}
+
+###########################
+## DICTATION PREFERENCES ##
+###########################
+
+function apply-preferences-dictation()
+{
+    local config_file="${HOME}/.config/voxtype/config.toml"
+    local keybinding_schema='org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/voxtype/'
+    local packages=()
+    local custom_list
+    local model
+
+    if [[ ! -f "${config_file}" ]]
+    then
+        gum log --level error "${config_file} not found, run install.sh first"
+        return 1
+    fi
+
+    command -v voxtype &> /dev/null || packages+=(voxtype-bin)
+    command -v xdotool &> /dev/null || packages+=(xdotool)
+    command -v xclip   &> /dev/null || packages+=(xclip)
+
+    if (( ${#packages[@]} > 0 ))
+    then
+        gum log --level info "Installing the dictation packages: ${packages[*]}"
+        add "${packages[@]}" || return 1
+    fi
+
+    model=$(sed -n 's/^model *= *"\(.*\)"/\1/p' "${config_file}")
+    gum log --level info "Downloading the Whisper model ${model} (if missing)"
+    voxtype setup --download --model "${model}" --no-post-install || return 1
+
+    if gsettings list-schemas | grep --quiet --line-regexp org.cinnamon.desktop.keybindings
+    then
+        gum log --level info "Binding the Pause key to the dictation toggle"
+        gsettings set "${keybinding_schema}" name    'Voxtype dictation'
+        gsettings set "${keybinding_schema}" command 'voxtype record toggle'
+        gsettings set "${keybinding_schema}" binding "['Pause']"
+
+        custom_list=$(gsettings get org.cinnamon.desktop.keybindings custom-list)
+
+        if [[ "${custom_list}" != *"'voxtype'"* ]]
+        then
+            if [[ "${custom_list}" == '@as []' || "${custom_list}" == '[]' ]]
+            then
+                custom_list="['voxtype']"
+            else
+                custom_list="${custom_list%]}, 'voxtype']"
+            fi
+
+            gsettings set org.cinnamon.desktop.keybindings custom-list "${custom_list}"
+        fi
+    fi
+
+    gum log --level info "Enabling the voxtype user service"
+    systemctl --user daemon-reload
+    systemctl --user enable voxtype
+    systemctl --user restart voxtype
+}
+
+function apply-preferences-yay()
+{
+    if ! command -v yay &> /dev/null
+    then
+        gum log --level error "yay not found, install it first"
+        return 1
+    fi
+
+    gum log --level info "Removing the build dependencies after every AUR build"
+    yay -Y --removemake --save
+}
+
+#####################
+## ETC PREFERENCES ##
+#####################
+
+# Apply the system-wide preferences that live under /etc: the work is done by a separate script run as root
+function apply-preferences-etc()
+{
+    sudo "${BASEDIR}/apply-preferences-etc"
+}
+
+if ! command -v gum &> /dev/null
+then
+    echo "!!! Error: gum not found, install it first" >&2
+    exit 1
+fi
+
+declare -A actions=(
+    [desktop]=apply-preferences
+    [git]=apply-preferences-git
+    [claude-mcp]=apply-preferences-claude-mcp
+    [dictation]=apply-preferences-dictation
+    [yay]=apply-preferences-yay
+    [etc]=apply-preferences-etc
+)
+
+choice=$(gum choose --header "Preference to apply:" desktop git claude-mcp dictation yay etc) || exit
+
+"${actions[${choice}]}" || exit
+
+gum style --foreground 2 "✓ The ${choice} preferences have been applied"

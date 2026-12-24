@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Apply the system-wide preferences that live under /etc.
-# It must be run as root: the apply-preferences-etc shell function (bashrc.d/etc-preferences.sh) runs it through sudo.
+# It must be run as root: the apply-preferences executable runs it through sudo.
 
 set -euo pipefail
 shopt -s nullglob
